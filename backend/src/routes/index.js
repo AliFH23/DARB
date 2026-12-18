@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import { sendSuccess } from '../utils/apiResponse.js';
-import categoryRoutes from './category.routes.js';
 import authRoutes from './auth.routes.js';
+import userRoutes from './user.routes.js';
+import categoryRoutes from './category.routes.js';
+import truckRoutes from './truck.routes.js';
 
 const router = Router();
 
@@ -9,7 +11,9 @@ router.get('/health', (req, res) => {
   sendSuccess(res, { message: 'DARB API is running' });
 });
 
-router.use('/categories', categoryRoutes);
 router.use('/auth', authRoutes);
+router.use('/users', userRoutes);
+router.use('/categories', categoryRoutes);
+router.use('/trucks', truckRoutes);
 
 export default router;

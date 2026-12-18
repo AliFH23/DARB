@@ -3,9 +3,8 @@ import { query } from '../config/db.js';
 import env from '../config/env.js';
 import ApiError from '../utils/ApiError.js';
 import { signAccessToken, signRefreshToken, verifyRefreshToken, hashToken } from '../utils/tokens.js';
+import { PUBLIC_USER_FIELDS } from '../utils/constants.js';
 
-const PUBLIC_USER_FIELDS =
-  'id, full_name, email, phone, city, avatar_url, role, status, is_verified, created_at';
 
 const issueTokens = async (user) => {
   const accessToken = signAccessToken(user);

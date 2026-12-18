@@ -60,3 +60,104 @@ POST {{baseUrl}}/auth/refresh
 
 ### Logout
 POST {{baseUrl}}/auth/logout
+
+
+
+### ===== CATEGORIES =====
+
+### List categories (public, paginated)
+GET {{baseUrl}}/categories?page=1&limit=10&search=truck
+
+### Login as admin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@darb.jo",
+  "password": "Admin123!"
+}
+
+### Create category (admin)
+POST {{baseUrl}}/categories
+Content-Type: application/json
+
+{
+  "name": "Tanker",
+  "description": "Liquid cargo"
+}
+
+### Update category (admin)
+PATCH {{baseUrl}}/categories/5
+Content-Type: application/json
+
+{
+  "description": "Fuel and liquid cargo"
+}
+
+### Delete used category (expect 409)
+DELETE {{baseUrl}}/categories/1
+
+### Delete unused category
+DELETE {{baseUrl}}/categories/5
+
+### ===== TRUCKS (login as omar first) =====
+
+### Login as carrier
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "omar@darb.jo",
+  "password": "Password123!"
+}
+
+### My trucks
+GET {{baseUrl}}/trucks/mine
+
+### Add truck (JSON, without image)
+POST {{baseUrl}}/trucks
+Content-Type: application/json
+
+{
+  "categoryId": 4,
+  "plateNumber": "10-55555",
+  "model": "Nissan Navara",
+  "capacityKg": 1200
+}
+
+### Duplicate plate (expect 409)
+POST {{baseUrl}}/trucks
+Content-Type: application/json
+
+{
+  "categoryId": 4,
+  "plateNumber": "10-55555",
+  "capacityKg": 1200
+}
+
+### Edit someone else's truck (expect 403 - truck 3 belongs to sami)
+PATCH {{baseUrl}}/trucks/3
+Content-Type: application/json
+
+{
+  "model": "Hacked"
+}
+
+### Category create as normal user (expect 403)
+POST {{baseUrl}}/categories
+Content-Type: application/json
+
+{
+  "name": "Should Fail"
+}
+
+### ===== PROFILE =====
+
+### Update profile
+PATCH {{baseUrl}}/users/me
+Content-Type: application/json
+
+{
+  "fullName": "Omar Saleh Updated",
+  "city": "Aqaba"
+}
