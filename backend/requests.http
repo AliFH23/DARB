@@ -1,0 +1,62 @@
+@baseUrl = http://localhost:5000/api
+
+### Health
+GET {{baseUrl}}/health
+
+### Register (new user)
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Test User",
+  "email": "Test@Darb.jo",
+  "password": "Password123",
+  "phone": "0791234567",
+  "city": "Amman",
+  "role": "admin"
+}
+
+### Register - validation errors
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "not-an-email",
+  "password": "123"
+}
+
+### Login (seeded user)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "lina@darb.jo",
+  "password": "Password123!"
+}
+
+### Login - wrong password
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "lina@darb.jo",
+  "password": "wrong"
+}
+
+### Login - suspended user
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "nour@darb.jo",
+  "password": "Password123!"
+}
+
+### Me (needs login first)
+GET {{baseUrl}}/auth/me
+
+### Refresh
+POST {{baseUrl}}/auth/refresh
+
+### Logout
+POST {{baseUrl}}/auth/logout
