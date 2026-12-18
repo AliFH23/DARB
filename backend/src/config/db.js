@@ -1,19 +1,18 @@
-import dotenv from 'dotenv';
 import pg from 'pg';
-
-dotenv.config({quiet: true});
+import env from './env.js';
 
 const { Pool } = pg;
 
 const pool = new Pool({
-    host: process.env.DB_HOST,
-    port: process.env.DB_PORT,
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD,
-    database: process.env.DB_NAME,
-    max: 20,
+  host: env.db.host,
+  port: env.db.port,
+  user: env.db.user,
+  password: env.db.password,
+  database: env.db.name,
+  ssl: env.db.ssl,
+  max: 10,
 });
 
-export const query =(text,params) => pool.query(text,params);
+export const query = (text, params) => pool.query(text, params);
 
 export default pool;
