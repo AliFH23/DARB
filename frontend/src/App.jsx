@@ -1,14 +1,11 @@
 import { lazy, Suspense } from 'react';
 import { Routes, Route } from 'react-router';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Typography from '@mui/material/Typography';
 import PublicLayout from './layouts/PublicLayout';
 import UserLayout from './layouts/UserLayout';
+import AdminLayout from './layouts/AdminLayout';
 import ProtectedRoute from './routes/ProtectedRoute';
 import GuestRoute from './routes/GuestRoute';
 import FullPageLoader from './components/common/FullPageLoader';
-import useAuth from './hooks/useAuth';
 
 const LandingPage = lazy(() => import('./pages/public/LandingPage'));
 const AboutPage = lazy(() => import('./pages/public/AboutPage'));
@@ -26,21 +23,11 @@ const ShipmentDetailPage = lazy(() => import('./pages/user/ShipmentDetailPage'))
 const TrucksPage = lazy(() => import('./pages/user/TrucksPage'));
 const ProfilePage = lazy(() => import('./pages/user/ProfilePage'));
 
-function ComingNext({ title }) {
-  const { user, logout } = useAuth();
-
-  return (
-    <Box sx={{ p: { xs: 3, md: 6 } }}>
-      <Typography variant="h2">{title}</Typography>
-      <Typography color="text.secondary" sx={{ mt: 1 }}>
-        أهلاً {user.full_name}. هذه اللوحة تُبنى في الخطوة القادمة.
-      </Typography>
-      <Button variant="outlined" color="inherit" sx={{ mt: 3 }} onClick={logout}>
-        تسجيل الخروج
-      </Button>
-    </Box>
-  );
-}
+const AdminOverviewPage = lazy(() => import('./pages/admin/AdminOverviewPage'));
+const UsersPage = lazy(() => import('./pages/admin/UsersPage'));
+const CategoriesPage = lazy(() => import('./pages/admin/CategoriesPage'));
+const AdminShipmentsPage = lazy(() => import('./pages/admin/AdminShipmentsPage'));
+const AdminBidsPage = lazy(() => import('./pages/admin/AdminBidsPage'));
 
 export default function App() {
   return (
@@ -74,7 +61,14 @@ export default function App() {
         </Route>
 
         <Route element={<ProtectedRoute roles={['admin']} />}>
-          <Route path="admin/*" element={<ComingNext title="لوحة الإدارة" />} />
+          <Route path="admin" element={<AdminLayout />}>
+            <Route index element={<AdminOverviewPage />} />
+            <Route path="users" element={<UsersPage />} />
+            <Route path="categories" element={<CategoriesPage />} />
+            <Route path="shipments" element={<AdminShipmentsPage />} />
+            <Route path="bids" element={<AdminBidsPage />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Route>
         </Route>
       </Routes>
     </Suspense>

@@ -13,3 +13,12 @@ export const BID_STATUS = {
 };
 
 export const toOptions = (map) => Object.entries(map).map(([value, { label }]) => ({ value, label }));
+
+
+export const NEXT_STATUSES = {
+  pending: ['cancelled'],
+  accepted: ['in_transit', 'cancelled'],
+  in_transit: ['delivered'],
+  delivered: [],
+  cancelled: [],
+};
