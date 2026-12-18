@@ -4,6 +4,7 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import PublicLayout from './layouts/PublicLayout';
+import UserLayout from './layouts/UserLayout';
 import ProtectedRoute from './routes/ProtectedRoute';
 import GuestRoute from './routes/GuestRoute';
 import FullPageLoader from './components/common/FullPageLoader';
@@ -17,6 +18,13 @@ const LoginPage = lazy(() => import('./pages/auth/LoginPage'));
 const RegisterPage = lazy(() => import('./pages/auth/RegisterPage'));
 const NotFoundPage = lazy(() => import('./pages/system/NotFoundPage'));
 const ForbiddenPage = lazy(() => import('./pages/system/ForbiddenPage'));
+
+const OverviewPage = lazy(() => import('./pages/user/OverviewPage'));
+const LoadsPage = lazy(() => import('./pages/user/LoadsPage'));
+const ShipmentsPage = lazy(() => import('./pages/user/ShipmentsPage'));
+const ShipmentDetailPage = lazy(() => import('./pages/user/ShipmentDetailPage'));
+const TrucksPage = lazy(() => import('./pages/user/TrucksPage'));
+const ProfilePage = lazy(() => import('./pages/user/ProfilePage'));
 
 function ComingNext({ title }) {
   const { user, logout } = useAuth();
@@ -54,7 +62,15 @@ export default function App() {
         </Route>
 
         <Route element={<ProtectedRoute roles={['user']} />}>
-          <Route path="app/*" element={<ComingNext title="لوحة المستخدم" />} />
+          <Route path="app" element={<UserLayout />}>
+            <Route index element={<OverviewPage />} />
+            <Route path="loads" element={<LoadsPage />} />
+            <Route path="shipments" element={<ShipmentsPage />} />
+            <Route path="shipments/:id" element={<ShipmentDetailPage />} />
+            <Route path="trucks" element={<TrucksPage />} />
+            <Route path="profile" element={<ProfilePage />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Route>
         </Route>
 
         <Route element={<ProtectedRoute roles={['admin']} />}>
