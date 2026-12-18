@@ -14,10 +14,13 @@ const CONSTRAINT_MESSAGES = {
   truck_categories_name_key: 'A category with this name already exists',
   trucks_category_id_fkey: 'Selected category does not exist',
   shipments_category_id_fkey: 'Selected category does not exist',
+  shipments_shipper_id_fkey: 'Selected shipper does not exist',
+  bids_carrier_id_fkey: 'Selected carrier does not exist',
   uq_one_bid_per_carrier: 'You have already placed a bid on this shipment',
   uq_one_accepted_bid_per_shipment: 'This shipment already has an accepted bid',
   chk_different_cities: 'Origin and destination cities must be different',
   chk_not_self_carry: 'You cannot carry your own shipment',
+  chk_carrier_required: 'A shipment needs an assigned carrier before moving to this status',
 };
 
 // eslint-disable-next-line no-unused-vars

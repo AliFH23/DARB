@@ -4,6 +4,8 @@ import { getOffset, splitTotal, buildMeta } from '../utils/pagination.js';
 import { createFilterBuilder } from '../utils/filters.js';
 import { generateOtp } from '../utils/otp.js';
 import * as shipmentService from './shipment.service.js';
+import { buildUpdateSet } from '../utils/sql.js';
+
 
 export const listForShipment = async (shipmentId, viewer) => {
   const { rows: shipments } = await query('SELECT shipper_id FROM shipments WHERE id = $1', [
@@ -186,4 +188,75 @@ export const accept = async (bidId, viewer) => {
   });
 
   return shipmentService.getById(shipmentId, viewer);
+};
+
+export const adminList = async ({ page, limit, search, status, shipmentId }) => {
+  const filters = createFilterBuilder();
+  filters.add('(s.title ILIKE ? OR carrier.full_name ILIKE ?)', search ? `%${search}%` : '');
+  filters.add('b.status = ?', status);
+  filters.add('b.shipment_id = ?', shipmentId);
+
+  const limitParam = filters.nextParam(limit);
+  const offsetParam = filters.nextParam(getOffset(page, limit));
+
+  const { rows } = await query(
+    `SELECT b.id, b.amount, b.note, b.status, b.created_at, b.updated_at,
+            b.shipment_id, s.title AS shipment_title, s.status AS shipment_status,
+            s.origin_city, s.destination_city,
+            b.carrier_id, carrier.full_name AS carrier_name,
+            shipper.full_name AS shipper_name,
+            t.plate_number AS truck_plate,
+            COUNT(*) OVER()::int AS total_count
+     FROM bids b
+     JOIN shipments s ON s.id = b.shipment_id
+     JOIN users carrier ON carrier.id = b.carrier_id
+     JOIN users shipper ON shipper.id = s.shipper_id
+     LEFT JOIN trucks t ON t.id = b.truck_id
+     ${filters.where()}
+     ORDER BY b.created_at DESC
+     LIMIT ${limitParam} OFFSET ${offsetParam}`,
+    filters.params,
+  );
+
+  const { items, total } = splitTotal(rows);
+  return { items, meta: buildMeta({ page, limit, total }) };
+};
+
+export const adminCreate = ({ shipmentId, carrierId, ...data }) =>
+  create(shipmentId, { id: carrierId, role: 'user' }, data);
+
+const getBidForAdmin = async (id) => {
+  const { rows } = await query('SELECT id, status FROM bids WHERE id = $1', [id]);
+
+  if (!rows[0]) {
+    throw ApiError.notFound('Bid not found');
+  }
+
+  if (rows[0].status === 'accepted') {
+    throw ApiError.conflict('Accepted bids cannot be changed. Manage the shipment instead.');
+  }
+
+  return rows[0];
+};
+
+export const adminUpdate = async (id, { amount, note, status }) => {
+  await getBidForAdmin(id);
+
+  const { set, values } = buildUpdateSet(
+    { amount, note, status },
+    { amount: 'amount', note: 'note', status: 'status' },
+  );
+
+  const { rows } = await query(
+    `UPDATE bids SET ${set} WHERE id = $${values.length + 1}
+     RETURNING id, shipment_id, carrier_id, truck_id, amount, note, status, created_at, updated_at`,
+    [...values, id],
+  );
+
+  return rows[0];
+};
+
+export const adminRemove = async (id) => {
+  await getBidForAdmin(id);
+  await query('DELETE FROM bids WHERE id = $1', [id]);
 };
