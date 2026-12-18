@@ -1,12 +1,23 @@
-import ApiError from '../utils/ApiError.js';
 import env from '../config/env.js';
-
+import ApiError from '../utils/ApiError.js';
 
 const PG_ERRORS = {
   23505: { statusCode: 409, message: 'This record already exists' },
   23503: { statusCode: 409, message: 'Related record is missing or still in use' },
   23514: { statusCode: 400, message: 'Data violates a validation rule' },
   '22P02': { statusCode: 400, message: 'Invalid input format' },
+};
+
+const CONSTRAINT_MESSAGES = {
+  users_email_key: 'Email is already registered',
+  trucks_plate_number_key: 'A truck with this plate number already exists',
+  truck_categories_name_key: 'A category with this name already exists',
+  trucks_category_id_fkey: 'Selected category does not exist',
+  shipments_category_id_fkey: 'Selected category does not exist',
+  uq_one_bid_per_carrier: 'You have already placed a bid on this shipment',
+  uq_one_accepted_bid_per_shipment: 'This shipment already has an accepted bid',
+  chk_different_cities: 'Origin and destination cities must be different',
+  chk_not_self_carry: 'You cannot carry your own shipment',
 };
 
 // eslint-disable-next-line no-unused-vars
@@ -19,12 +30,14 @@ const errorHandler = (err, req, res, next) => {
     ({ statusCode, message, errors } = err);
   } else if (PG_ERRORS[err.code]) {
     ({ statusCode, message } = PG_ERRORS[err.code]);
+    message = CONSTRAINT_MESSAGES[err.constraint] ?? message;
+  } else if (err.name === 'MulterError') {
+    statusCode = 400;
+    message = err.code === 'LIMIT_FILE_SIZE' ? 'Image must be 2MB or smaller' : err.message;
   } else if (err.type === 'entity.parse.failed') {
     statusCode = 400;
     message = 'Invalid JSON body';
   }
-
-  const isDev = !env.isProduction;
 
   if (statusCode === 500) {
     console.error(err);
@@ -36,7 +49,7 @@ const errorHandler = (err, req, res, next) => {
     body.errors = errors;
   }
 
-  if (isDev && statusCode === 500) {
+  if (!env.isProduction && statusCode === 500) {
     body.stack = err.stack;
   }
 
