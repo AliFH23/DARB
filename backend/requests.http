@@ -228,3 +228,77 @@ Content-Type: application/json
 
 ### 14) Try to start a delivered shipment (expect 409)
 PATCH {{baseUrl}}/shipments/2/start
+
+
+
+
+### ===== ADMIN =====
+
+### Normal user tries admin (login as lina first → expect 403)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "lina@darb.jo", "password": "Password123!" }
+
+###
+GET {{baseUrl}}/admin/stats
+
+### Login as admin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@darb.jo", "password": "Admin123!" }
+
+### Dashboard stats
+GET {{baseUrl}}/admin/stats
+
+### Users: search + filter
+GET {{baseUrl}}/admin/users?search=sa&status=active&page=1&limit=5
+
+### Verify Sami (id 5)
+PATCH {{baseUrl}}/admin/users/5/verify
+Content-Type: application/json
+
+{ "isVerified": true }
+
+### Suspend Lina (id 2)
+PATCH {{baseUrl}}/admin/users/2/status
+Content-Type: application/json
+
+{ "status": "suspended" }
+
+### Try to suspend yourself (expect 400)
+PATCH {{baseUrl}}/admin/users/1/status
+Content-Type: application/json
+
+{ "status": "suspended" }
+
+### Reactivate Lina
+PATCH {{baseUrl}}/admin/users/2/status
+Content-Type: application/json
+
+{ "status": "active" }
+
+### All shipments: filter by status
+GET {{baseUrl}}/admin/shipments?status=pending
+
+### Admin cancels shipment 1
+PATCH {{baseUrl}}/admin/shipments/1
+Content-Type: application/json
+
+{ "status": "cancelled" }
+
+### Invalid transition (expect 409)
+PATCH {{baseUrl}}/admin/shipments/5
+Content-Type: application/json
+
+{ "status": "pending" }
+
+### All bids
+GET {{baseUrl}}/admin/bids?status=rejected
+
+### Delete accepted bid (expect 409)
+DELETE {{baseUrl}}/admin/bids/3
+
+### Delete a shipment (bids cascade)
+DELETE {{baseUrl}}/admin/shipments/6

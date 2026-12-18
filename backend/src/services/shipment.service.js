@@ -290,3 +290,98 @@ export const verifyDelivery = async (id, viewer, otp) => {
 
   return getById(id, viewer);
 };
+
+
+const ADMIN_COLUMNS = {
+  ...COLUMNS,
+  status: 'status',
+  deliveryOtp: 'delivery_otp',
+  deliveredAt: 'delivered_at',
+};
+
+export const adminList = async (viewer, { page, limit, search, status, origin, destination }) => {
+  const filters = createFilterBuilder();
+  filters.add(
+    '(s.title ILIKE ? OR shipper.full_name ILIKE ?)',
+    search ? `%${search}%` : '',
+  );
+  filters.add('s.status = ?', status);
+  filters.add('s.origin_city = ?', origin);
+  filters.add('s.destination_city = ?', destination);
+
+  const limitParam = filters.nextParam(limit);
+  const offsetParam = filters.nextParam(getOffset(page, limit));
+
+  const { rows } = await query(
+    `${selectShipments()} ${filters.where()}
+     ORDER BY s.created_at DESC
+     LIMIT ${limitParam} OFFSET ${offsetParam}`,
+    filters.params,
+  );
+
+  return presentList(rows, viewer, page, limit);
+};
+
+export const adminCreate = async (viewer, { shipperId, ...data }, imageUrl) => {
+  const created = await create({ id: shipperId, role: 'user' }, data, imageUrl);
+  return getById(created.id, viewer);
+};
+
+export const adminUpdate = async (id, viewer, { status, ...details }, imageUrl) => {
+  const previousImage = await withTransaction(async (client) => {
+    const { rows } = await client.query(
+      'SELECT id, status, image_url FROM shipments WHERE id = $1 FOR UPDATE',
+      [id],
+    );
+    const shipment = rows[0];
+
+    if (!shipment) {
+      throw ApiError.notFound('Shipment not found');
+    }
+
+    const payload = { ...details, imageUrl };
+
+    if (status && status !== shipment.status) {
+      assertTransition(shipment.status, status);
+      payload.status = status;
+
+      if (['cancelled', 'delivered'].includes(status)) {
+        payload.deliveryOtp = null;
+      }
+
+      if (status === 'delivered') {
+        payload.deliveredAt = new Date();
+      }
+    }
+
+    const { set, values } = buildUpdateSet(payload, ADMIN_COLUMNS);
+
+    if (set) {
+      await client.query(`UPDATE shipments SET ${set} WHERE id = $${values.length + 1}`, [
+        ...values,
+        id,
+      ]);
+    }
+
+    if (payload.status === 'cancelled') {
+      await client.query(
+        `UPDATE bids SET status = 'rejected' WHERE shipment_id = $1 AND status = 'pending'`,
+        [id],
+      );
+    }
+
+    return shipment.image_url;
+  });
+
+  if (imageUrl && previousImage) {
+    await deleteUploadedFile(previousImage);
+  }
+
+  return getById(id, viewer);
+};
+
+export const adminRemove = async (id) => {
+  const shipment = await getRawShipment(id);
+  await query('DELETE FROM shipments WHERE id = $1', [id]);
+  await deleteUploadedFile(shipment.image_url);
+};

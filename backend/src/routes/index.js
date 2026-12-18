@@ -6,7 +6,7 @@ import categoryRoutes from './category.routes.js';
 import truckRoutes from './truck.routes.js';
 import shipmentRoutes from './shipment.routes.js';
 import bidRoutes from './bid.routes.js';
-
+import adminRoutes from './admin.routes.js';
 
 const router = Router();
 
@@ -20,6 +20,6 @@ router.use('/categories', categoryRoutes);
 router.use('/trucks', truckRoutes);
 router.use('/shipments', shipmentRoutes);
 router.use('/bids', bidRoutes);
-
+router.use('/admin', adminRoutes);
 
 export default router;
