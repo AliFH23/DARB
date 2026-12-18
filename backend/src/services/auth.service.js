@@ -2,9 +2,8 @@ import bcrypt from 'bcryptjs';
 import { query } from '../config/db.js';
 import env from '../config/env.js';
 import ApiError from '../utils/ApiError.js';
-import { signAccessToken, signRefreshToken, verifyRefreshToken, hashToken } from '../utils/tokens.js';
 import { PUBLIC_USER_FIELDS } from '../utils/constants.js';
-
+import { signAccessToken, signRefreshToken, verifyRefreshToken, hashToken } from '../utils/tokens.js';
 
 const issueTokens = async (user) => {
   const accessToken = signAccessToken(user);
@@ -19,7 +18,7 @@ const issueTokens = async (user) => {
   return { accessToken, refreshToken };
 };
 
-const revokeAllUserTokens = (userId) =>
+export const revokeAllUserTokens = (userId) =>
   query('UPDATE refresh_tokens SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL', [
     userId,
   ]);

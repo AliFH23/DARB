@@ -12,13 +12,17 @@ import '@fontsource/ibm-plex-mono/500.css';
 import { rtlCache } from './theme/rtlCache';
 import ThemeModeProvider from './context/ThemeModeProvider';
 import App from './App';
+import AuthProvider from './context/AuthProvider';
+
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <CacheProvider value={rtlCache}>
       <BrowserRouter>
         <ThemeModeProvider>
-          <App />
+          <AuthProvider>
+            <App />
+          </AuthProvider>
         </ThemeModeProvider>
       </BrowserRouter>
     </CacheProvider>

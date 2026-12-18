@@ -8,10 +8,16 @@ export const formatKg = (value) => `${numberFormat.format(value)} كغ`;
 
 export const formatJod = (value) => `${moneyFormat.format(value)} د.أ`;
 
-export const formatBids = (count) => {
-  if (!count) return 'لا عروض بعد';
-  if (count === 1) return 'عرض واحد';
-  if (count === 2) return 'عرضان';
-  if (count <= 10) return `${count} عروض`;
-  return `${count} عرضًا`;
+export const pluralAr = (count, { zero, one, two, few, many }) => {
+  if (!count) return zero;
+  if (count === 1) return one;
+  if (count === 2) return two;
+  if (count <= 10) return `${count} ${few}`;
+  return `${count} ${many}`;
 };
+
+export const formatBids = (count) =>
+  pluralAr(count, { zero: 'لا عروض بعد', one: 'عرض واحد', two: 'عرضان', few: 'عروض', many: 'عرضًا' });
+
+export const formatTrucks = (count) =>
+  pluralAr(count, { zero: 'لا شاحنات بعد', one: 'شاحنة واحدة', two: 'شاحنتان', few: 'شاحنات', many: 'شاحنة' });
