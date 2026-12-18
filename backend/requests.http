@@ -161,3 +161,70 @@ Content-Type: application/json
   "fullName": "Omar Saleh Updated",
   "city": "Aqaba"
 }
+
+
+### ===== SHIPMENTS FLOW =====
+
+### 1) Login as Sami (carrier)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "sami@darb.jo", "password": "Password123!" }
+
+### 2) Browse open loads (filter by origin)
+GET {{baseUrl}}/shipments/open?origin=Amman
+
+### 3) Bid on shipment 2 (Office furniture, Box Truck) with truck 3
+POST {{baseUrl}}/shipments/2/bids
+Content-Type: application/json
+
+{ "amount": 110, "note": "Available tomorrow", "truckId": 3 }
+
+### 4) Bid with wrong truck type (expect 400)
+POST {{baseUrl}}/shipments/2/bids
+Content-Type: application/json
+
+{ "amount": 100, "truckId": 4 }
+
+### 5) My bids
+GET {{baseUrl}}/bids/mine
+
+### 6) Login as Rami (owner of shipment 2)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "rami@darb.jo", "password": "Password123!" }
+
+### 7) View bids on my shipment
+GET {{baseUrl}}/shipments/2/bids
+
+### 8) Accept Sami's bid (id 7)
+# @name acceptBid
+POST {{baseUrl}}/bids/7/accept
+
+### 9) Login as Sami again
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "sami@darb.jo", "password": "Password123!" }
+
+### 10) Sami cannot see the OTP (check: no delivery_otp field)
+GET {{baseUrl}}/shipments/2
+
+### 11) Start the trip
+PATCH {{baseUrl}}/shipments/2/start
+
+### 12) Wrong OTP (expect 400 + attempts remaining)
+POST {{baseUrl}}/shipments/2/verify-delivery
+Content-Type: application/json
+
+{ "otp": "0000" }
+
+### 13) Correct OTP (taken from step 8 response)
+POST {{baseUrl}}/shipments/2/verify-delivery
+Content-Type: application/json
+
+{ "otp": "{{acceptBid.response.body.data.delivery_otp}}" }
+
+### 14) Try to start a delivered shipment (expect 409)
+PATCH {{baseUrl}}/shipments/2/start
