@@ -18,6 +18,9 @@ const CONSTRAINT_MESSAGES = {
   uq_one_accepted_bid_per_shipment: 'This shipment already has an accepted bid',
   chk_different_cities: 'Origin and destination cities must be different',
   chk_not_self_carry: 'You cannot carry your own shipment',
+  shipments_shipper_id_fkey: 'Selected shipper does not exist',
+  bids_carrier_id_fkey: 'Selected carrier does not exist',
+  chk_carrier_required: 'A shipment needs an assigned carrier before moving to this status',
 };
 
 // eslint-disable-next-line no-unused-vars
