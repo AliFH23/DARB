@@ -11,6 +11,8 @@ import '@fontsource/ibm-plex-mono/400.css';
 import '@fontsource/ibm-plex-mono/500.css';
 import { rtlCache } from './theme/rtlCache';
 import ThemeModeProvider from './context/ThemeModeProvider';
+import NotificationProvider from './context/NotificationProvider';
+import AuthProvider from './context/AuthProvider';
 import App from './App';
 
 createRoot(document.getElementById('root')).render(
@@ -18,7 +20,11 @@ createRoot(document.getElementById('root')).render(
     <CacheProvider value={rtlCache}>
       <BrowserRouter>
         <ThemeModeProvider>
-          <App />
+          <NotificationProvider>
+            <AuthProvider>
+              <App />
+            </AuthProvider>
+          </NotificationProvider>
         </ThemeModeProvider>
       </BrowserRouter>
     </CacheProvider>
