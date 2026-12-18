@@ -22,6 +22,10 @@ export default class ApiError extends Error {
     return new ApiError(404, message);
   }
 
+  static tooManyRequests(message = 'Too many attempts') {
+    return new ApiError(429, message);
+  }
+
   static conflict(message = 'Conflict') {
     return new ApiError(409, message);
   }
