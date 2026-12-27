@@ -5,6 +5,8 @@ import ApiError from '../utils/ApiError.js';
 import { PUBLIC_USER_FIELDS } from '../utils/constants.js';
 import { signAccessToken, signRefreshToken, verifyRefreshToken, hashToken } from '../utils/tokens.js';
 
+const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-timing-safety', 12);
+
 const issueTokens = async (user) => {
   const accessToken = signAccessToken(user);
   const refreshToken = signRefreshToken(user);
@@ -50,8 +52,9 @@ export const login = async ({ email, password }) => {
   );
   const user = rows[0];
 
-  const isValid = user && (await bcrypt.compare(password, user.password_hash));
-  if (!isValid) {
+  const isValid = await bcrypt.compare(password, user?.password_hash ?? DUMMY_HASH);
+
+  if (!user || !isValid) {
     throw ApiError.unauthorized('Invalid email or password');
   }
 
