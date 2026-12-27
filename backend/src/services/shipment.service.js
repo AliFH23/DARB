@@ -6,6 +6,7 @@ import { getOffset, splitTotal, buildMeta } from '../utils/pagination.js';
 import { createFilterBuilder } from '../utils/filters.js';
 import { assertTransition } from '../utils/shipmentStatus.js';
 import { generateOtp, MAX_OTP_ATTEMPTS } from '../utils/otp.js';
+import * as events from './event.service.js';
 
 const COLUMNS = {
   title: 'title',
@@ -18,6 +19,9 @@ const COLUMNS = {
   categoryId: 'category_id',
   imageUrl: 'image_url',
 };
+
+const changedFields = (payload) =>
+  Object.keys(payload).filter((key) => payload[key] !== undefined && COLUMNS[key]);
 
 const selectShipments = (extraColumns = '') => `
   SELECT s.id, s.title, s.description, s.cargo_weight_kg, s.origin_city, s.destination_city,
@@ -46,11 +50,6 @@ const present = (row, viewer) => {
   if (!isOwner && !isCarrier && !isAdmin) {
     delete shipment.shipper_phone;
     delete shipment.carrier_phone;
-  }
-  
-  if (!isOwner && !isCarrier && !isAdmin) {
-    delete shipment.shipper_phone;
-    delete shipment.carrier_phone;
     delete shipment.commission_rate;
     delete shipment.platform_fee;
     delete shipment.carrier_payout;
@@ -71,10 +70,10 @@ const presentList = (rows, viewer, page, limit) => {
   };
 };
 
-const getRawShipment = async (id, client = { query }) => {
+const getRawShipment = async (id, client = { query }, forUpdate = false) => {
   const { rows } = await client.query(
     `SELECT id, shipper_id, carrier_id, status, delivery_otp, otp_failed_attempts, image_url
-     FROM shipments WHERE id = $1`,
+     FROM shipments WHERE id = $1 ${forUpdate ? 'FOR UPDATE' : ''}`,
     [id],
   );
 
@@ -153,49 +152,68 @@ export const listMine = (viewer, options) => listByRole('shipper_id', viewer, op
 
 export const listAssigned = (viewer, options) => listByRole('carrier_id', viewer, options);
 
-export const create = async (viewer, data, imageUrl) => {
-  const { rows } = await query(
-    `INSERT INTO shipments (
-       shipper_id, category_id, title, description, cargo_weight_kg,
-       origin_city, destination_city, pickup_date, budget, image_url
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-     RETURNING id`,
-    [
-      viewer.id,
-      data.categoryId ?? null,
-      data.title,
-      data.description || null,
-      data.cargoWeightKg,
-      data.originCity,
-      data.destinationCity,
-      data.pickupDate,
-      data.budget ?? null,
-      imageUrl ?? null,
-    ],
-  );
+export const create = async (viewer, data, imageUrl, actorId = viewer.id) => {
+  const id = await withTransaction(async (client) => {
+    const { rows } = await client.query(
+      `INSERT INTO shipments (
+         shipper_id, category_id, title, description, cargo_weight_kg,
+         origin_city, destination_city, pickup_date, budget, image_url
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       RETURNING id`,
+      [
+        viewer.id,
+        data.categoryId ?? null,
+        data.title,
+        data.description || null,
+        data.cargoWeightKg,
+        data.originCity,
+        data.destinationCity,
+        data.pickupDate,
+        data.budget ?? null,
+        imageUrl ?? null,
+      ],
+    );
 
-  return getById(rows[0].id, viewer);
+    await events.record(client, { shipmentId: rows[0].id, actorId, type: 'created' });
+    return rows[0].id;
+  });
+
+  return getById(id, viewer);
 };
 
 export const update = async (id, viewer, data, imageUrl) => {
-  const existing = await getRawShipment(id);
+  const previousImage = await withTransaction(async (client) => {
+    const existing = await getRawShipment(id, client, true);
 
-  if (existing.shipper_id !== viewer.id) {
-    throw ApiError.forbidden('You can only edit your own shipments');
-  }
+    if (existing.shipper_id !== viewer.id) {
+      throw ApiError.forbidden('You can only edit your own shipments');
+    }
 
-  if (existing.status !== 'pending') {
-    throw ApiError.conflict('Only pending shipments can be edited');
-  }
+    if (existing.status !== 'pending') {
+      throw ApiError.conflict('Only pending shipments can be edited');
+    }
 
-  const { set, values } = buildUpdateSet({ ...data, imageUrl }, COLUMNS);
+    const payload = { ...data, imageUrl };
+    const { set, values } = buildUpdateSet(payload, COLUMNS);
 
-  if (set) {
-    await query(`UPDATE shipments SET ${set} WHERE id = $${values.length + 1}`, [...values, id]);
-  }
+    if (set) {
+      await client.query(`UPDATE shipments SET ${set} WHERE id = $${values.length + 1}`, [
+        ...values,
+        id,
+      ]);
+      await events.record(client, {
+        shipmentId: id,
+        actorId: viewer.id,
+        type: 'updated',
+        metadata: { fields: changedFields(payload) },
+      });
+    }
 
-  if (imageUrl && existing.image_url) {
-    await deleteUploadedFile(existing.image_url);
+    return existing.image_url;
+  });
+
+  if (imageUrl && previousImage) {
+    await deleteUploadedFile(previousImage);
   }
 
   return getById(id, viewer);
@@ -203,15 +221,7 @@ export const update = async (id, viewer, data, imageUrl) => {
 
 export const cancel = async (id, viewer) => {
   await withTransaction(async (client) => {
-    const { rows } = await client.query(
-      'SELECT id, shipper_id, status FROM shipments WHERE id = $1 FOR UPDATE',
-      [id],
-    );
-    const shipment = rows[0];
-
-    if (!shipment) {
-      throw ApiError.notFound('Shipment not found');
-    }
+    const shipment = await getRawShipment(id, client, true);
 
     if (shipment.shipper_id !== viewer.id) {
       throw ApiError.forbidden('Only the shipment owner can cancel it');
@@ -227,79 +237,101 @@ export const cancel = async (id, viewer) => {
       `UPDATE bids SET status = 'rejected' WHERE shipment_id = $1 AND status = 'pending'`,
       [id],
     );
+    await events.record(client, { shipmentId: id, actorId: viewer.id, type: 'cancelled' });
   });
 
   return getById(id, viewer);
 };
 
 export const startTransit = async (id, viewer) => {
-  const shipment = await getRawShipment(id);
+  await withTransaction(async (client) => {
+    const shipment = await getRawShipment(id, client, true);
 
-  if (shipment.carrier_id !== viewer.id) {
-    throw ApiError.forbidden('Only the assigned carrier can start this shipment');
-  }
+    if (shipment.carrier_id !== viewer.id) {
+      throw ApiError.forbidden('Only the assigned carrier can start this shipment');
+    }
 
-  assertTransition(shipment.status, 'in_transit');
+    assertTransition(shipment.status, 'in_transit');
 
-  await query(`UPDATE shipments SET status = 'in_transit' WHERE id = $1 AND status = 'accepted'`, [
-    id,
-  ]);
+    await client.query(`UPDATE shipments SET status = 'in_transit' WHERE id = $1`, [id]);
+    await events.record(client, { shipmentId: id, actorId: viewer.id, type: 'transit_started' });
+  });
 
   return getById(id, viewer);
 };
 
 export const regenerateOtp = async (id, viewer) => {
-  const shipment = await getRawShipment(id);
+  await withTransaction(async (client) => {
+    const shipment = await getRawShipment(id, client, true);
 
-  if (shipment.shipper_id !== viewer.id) {
-    throw ApiError.forbidden('Only the shipment owner can regenerate the OTP');
-  }
+    if (shipment.shipper_id !== viewer.id) {
+      throw ApiError.forbidden('Only the shipment owner can regenerate the OTP');
+    }
 
-  if (!['accepted', 'in_transit'].includes(shipment.status)) {
-    throw ApiError.conflict('OTP can only be regenerated for active shipments');
-  }
+    if (!['accepted', 'in_transit'].includes(shipment.status)) {
+      throw ApiError.conflict('OTP can only be regenerated for active shipments');
+    }
 
-  await query(
-    'UPDATE shipments SET delivery_otp = $1, otp_failed_attempts = 0 WHERE id = $2',
-    [generateOtp(), id],
-  );
+    await client.query(
+      'UPDATE shipments SET delivery_otp = $1, otp_failed_attempts = 0 WHERE id = $2',
+      [generateOtp(), id],
+    );
+    await events.record(client, { shipmentId: id, actorId: viewer.id, type: 'otp_regenerated' });
+  });
 
   return getById(id, viewer);
 };
 
 export const verifyDelivery = async (id, viewer, otp) => {
-  const shipment = await getRawShipment(id);
+  const result = await withTransaction(async (client) => {
+    const shipment = await getRawShipment(id, client, true);
 
-  if (shipment.carrier_id !== viewer.id) {
-    throw ApiError.forbidden('Only the assigned carrier can confirm delivery');
-  }
+    if (shipment.carrier_id !== viewer.id) {
+      throw ApiError.forbidden('Only the assigned carrier can confirm delivery');
+    }
 
-  assertTransition(shipment.status, 'delivered');
+    assertTransition(shipment.status, 'delivered');
 
-  if (shipment.otp_failed_attempts >= MAX_OTP_ATTEMPTS) {
-    throw ApiError.tooManyRequests(
-      'Too many failed attempts. Ask the shipper to generate a new OTP.',
+    if (shipment.otp_failed_attempts >= MAX_OTP_ATTEMPTS) {
+      throw ApiError.tooManyRequests(
+        'Too many failed attempts. Ask the shipper to generate a new OTP.',
+      );
+    }
+
+    if (otp !== shipment.delivery_otp) {
+      const attempt = shipment.otp_failed_attempts + 1;
+
+      await client.query('UPDATE shipments SET otp_failed_attempts = $1 WHERE id = $2', [
+        attempt,
+        id,
+      ]);
+      await events.record(client, {
+        shipmentId: id,
+        actorId: viewer.id,
+        type: 'delivery_attempt_failed',
+        metadata: { attempt },
+      });
+
+      return { remaining: MAX_OTP_ATTEMPTS - attempt };
+    }
+
+    await client.query(
+      `UPDATE shipments
+       SET status = 'delivered', delivery_otp = NULL, otp_failed_attempts = 0, delivered_at = NOW()
+       WHERE id = $1`,
+      [id],
     );
-  }
+    await events.record(client, { shipmentId: id, actorId: viewer.id, type: 'delivered' });
 
-  if (otp !== shipment.delivery_otp) {
-    await query('UPDATE shipments SET otp_failed_attempts = otp_failed_attempts + 1 WHERE id = $1', [
-      id,
-    ]);
-    const remaining = MAX_OTP_ATTEMPTS - shipment.otp_failed_attempts - 1;
-    throw ApiError.badRequest(`Invalid OTP. ${remaining} attempt(s) remaining.`);
-  }
+    return null;
+  });
 
-  await query(
-    `UPDATE shipments
-     SET status = 'delivered', delivery_otp = NULL, otp_failed_attempts = 0, delivered_at = NOW()
-     WHERE id = $1 AND status = 'in_transit'`,
-    [id],
-  );
+  if (result) {
+    throw ApiError.badRequest(`Invalid OTP. ${result.remaining} attempt(s) remaining.`);
+  }
 
   return getById(id, viewer);
 };
-
 
 const ADMIN_COLUMNS = {
   ...COLUMNS,
@@ -332,22 +364,13 @@ export const adminList = async (viewer, { page, limit, search, status, origin, d
 };
 
 export const adminCreate = async (viewer, { shipperId, ...data }, imageUrl) => {
-  const created = await create({ id: shipperId, role: 'user' }, data, imageUrl);
+  const created = await create({ id: shipperId, role: 'user' }, data, imageUrl, viewer.id);
   return getById(created.id, viewer);
 };
 
 export const adminUpdate = async (id, viewer, { status, ...details }, imageUrl) => {
   const previousImage = await withTransaction(async (client) => {
-    const { rows } = await client.query(
-      'SELECT id, status, image_url FROM shipments WHERE id = $1 FOR UPDATE',
-      [id],
-    );
-    const shipment = rows[0];
-
-    if (!shipment) {
-      throw ApiError.notFound('Shipment not found');
-    }
-
+    const shipment = await getRawShipment(id, client, true);
     const payload = { ...details, imageUrl };
 
     if (status && status !== shipment.status) {
@@ -377,6 +400,22 @@ export const adminUpdate = async (id, viewer, { status, ...details }, imageUrl) 
         `UPDATE bids SET status = 'rejected' WHERE shipment_id = $1 AND status = 'pending'`,
         [id],
       );
+    }
+
+    if (payload.status) {
+      await events.record(client, {
+        shipmentId: id,
+        actorId: viewer.id,
+        type: 'admin_status_changed',
+        metadata: { from: shipment.status, to: payload.status },
+      });
+    } else if (set) {
+      await events.record(client, {
+        shipmentId: id,
+        actorId: viewer.id,
+        type: 'updated',
+        metadata: { fields: changedFields(payload), byAdmin: true },
+      });
     }
 
     return shipment.image_url;

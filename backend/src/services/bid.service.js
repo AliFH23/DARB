@@ -4,6 +4,7 @@ import { getOffset, splitTotal, buildMeta } from '../utils/pagination.js';
 import { createFilterBuilder } from '../utils/filters.js';
 import { generateOtp } from '../utils/otp.js';
 import * as shipmentService from './shipment.service.js';
+import * as events from './event.service.js';
 import { buildUpdateSet } from '../utils/sql.js';
 
 export const listForShipment = async (shipmentId, viewer) => {
@@ -108,33 +109,53 @@ export const create = async (shipmentId, viewer, { amount, note, truckId }) => {
     throw ApiError.badRequest('The selected truck type does not match the required category');
   }
 
-  const { rows } = await query(
-    `INSERT INTO bids (shipment_id, carrier_id, truck_id, amount, note)
-     VALUES ($1, $2, $3, $4, $5)
-     RETURNING id, shipment_id, carrier_id, truck_id, amount, note, status, created_at`,
-    [shipmentId, viewer.id, truckId, amount, note || null],
-  );
+  return withTransaction(async (client) => {
+    const { rows } = await client.query(
+      `INSERT INTO bids (shipment_id, carrier_id, truck_id, amount, note)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id, shipment_id, carrier_id, truck_id, amount, note, status, created_at`,
+      [shipmentId, viewer.id, truckId, amount, note || null],
+    );
 
-  return rows[0];
+    await events.record(client, {
+      shipmentId: shipment.id,
+      actorId: viewer.id,
+      type: 'bid_placed',
+      metadata: { bidId: rows[0].id, amount: rows[0].amount },
+    });
+
+    return rows[0];
+  });
 };
 
 export const withdraw = async (bidId, viewer) => {
-  const { rows } = await query('SELECT carrier_id, status FROM bids WHERE id = $1', [bidId]);
-  const bid = rows[0];
+  await withTransaction(async (client) => {
+    const { rows } = await client.query(
+      'SELECT id, shipment_id, carrier_id, amount, status FROM bids WHERE id = $1 FOR UPDATE',
+      [bidId],
+    );
+    const bid = rows[0];
 
-  if (!bid) {
-    throw ApiError.notFound('Bid not found');
-  }
+    if (!bid) {
+      throw ApiError.notFound('Bid not found');
+    }
 
-  if (bid.carrier_id !== viewer.id) {
-    throw ApiError.forbidden('You can only withdraw your own bids');
-  }
+    if (bid.carrier_id !== viewer.id) {
+      throw ApiError.forbidden('You can only withdraw your own bids');
+    }
 
-  if (bid.status !== 'pending') {
-    throw ApiError.conflict('Only pending bids can be withdrawn');
-  }
+    if (bid.status !== 'pending') {
+      throw ApiError.conflict('Only pending bids can be withdrawn');
+    }
 
-  await query('DELETE FROM bids WHERE id = $1', [bidId]);
+    await client.query('DELETE FROM bids WHERE id = $1', [bid.id]);
+    await events.record(client, {
+      shipmentId: bid.shipment_id,
+      actorId: viewer.id,
+      type: 'bid_withdrawn',
+      metadata: { bidId: bid.id, amount: bid.amount },
+    });
+  });
 };
 
 export const accept = async (bidId, viewer) => {
@@ -182,6 +203,13 @@ export const accept = async (bidId, viewer) => {
        WHERE id = $5`,
       [bid.carrier_id, bid.truck_id, bid.amount, generateOtp(), bid.shipment_id],
     );
+
+    await events.record(client, {
+      shipmentId: bid.shipment_id,
+      actorId: viewer.id,
+      type: 'bid_accepted',
+      metadata: { bidId: bid.id, carrierId: bid.carrier_id, amount: bid.amount },
+    });
 
     return bid.shipment_id;
   });
