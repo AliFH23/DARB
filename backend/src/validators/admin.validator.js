@@ -53,3 +53,9 @@ export const adminUpdateBidSchema = Joi.object({
   note: Joi.string().trim().allow('').max(500),
   status: Joi.string().valid('pending', 'rejected'),
 }).min(1);
+
+
+
+export const updateCommissionSchema = Joi.object({
+  commissionRate: Joi.number().min(0).max(0.2).precision(4).required(),
+});

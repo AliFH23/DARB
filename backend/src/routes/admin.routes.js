@@ -14,7 +14,9 @@ import {
   adminBidsQuerySchema,
   adminCreateBidSchema,
   adminUpdateBidSchema,
+    updateCommissionSchema,
 } from '../validators/admin.validator.js';
+import * as settings from '../controllers/settings.controller.js';
 
 const router = Router();
 const withId = validate(idParamSchema, 'params');
@@ -49,5 +51,9 @@ router.get('/bids', validate(adminBidsQuerySchema, 'query'), admin.getBids);
 router.post('/bids', validate(adminCreateBidSchema), admin.createBid);
 router.patch('/bids/:id', withId, validate(adminUpdateBidSchema), admin.updateBid);
 router.delete('/bids/:id', withId, admin.deleteBid);
+
+router.get('/settings', settings.getSettings);
+router.patch('/settings/commission', validate(updateCommissionSchema), settings.updateCommission);
+
 
 export default router;

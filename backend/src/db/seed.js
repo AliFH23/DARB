@@ -6,6 +6,8 @@ import { categories, users, trucks, shipments } from './seeds/data.js';
 const USER_PASSWORD = 'Password123!';
 const ADMIN_PASSWORD = 'Admin123!';
 
+const PLATFORM_SETTINGS = [{ key: 'commission_rate', value: 0.05 }];
+
 async function seed() {
   if (env.isProduction) {
     throw new Error('Seeding is disabled in production');
@@ -17,9 +19,16 @@ async function seed() {
     await client.query('BEGIN');
 
     await client.query(`
-      TRUNCATE bids, shipments, trucks, truck_categories, refresh_tokens, users
+      TRUNCATE bids, shipments, trucks, truck_categories, refresh_tokens, platform_settings, users
       RESTART IDENTITY CASCADE
     `);
+
+    for (const setting of PLATFORM_SETTINGS) {
+      await client.query('INSERT INTO platform_settings (key, value) VALUES ($1, $2)', [
+        setting.key,
+        setting.value,
+      ]);
+    }
 
     const categoryIds = {};
     for (const category of categories) {
