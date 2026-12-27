@@ -8,6 +8,7 @@ import env from './config/env.js';
 import routes from './routes/index.js';
 import notFound from './middleware/notFound.js';
 import errorHandler from './middleware/errorHandler.js';
+import { apiLimiter } from './middleware/rateLimit.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -21,7 +22,7 @@ app.use(cookieParser());
 
 app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
 
-app.use('/api', routes);
+app.use('/api', apiLimiter, routes);
 
 app.use(notFound);
 app.use(errorHandler);

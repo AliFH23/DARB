@@ -25,6 +25,7 @@ import {
   verifyDeliverySchema,
 } from '../validators/shipment.validator.js';
 import { createBidSchema } from '../validators/bid.validator.js';
+import { otpLimiter } from '../middleware/rateLimit.js';
 
 const router = Router();
 const withId = validate(idParamSchema, 'params');
@@ -35,6 +36,7 @@ router.get('/open', validate(openShipmentsQuerySchema, 'query'), getOpenShipment
 router.get('/mine', validate(myShipmentsQuerySchema, 'query'), getMyShipments);
 router.get('/assigned', validate(myShipmentsQuerySchema, 'query'), getAssignedShipments);
 
+
 router.post('/', uploadImage('image'), validate(createShipmentSchema), createShipment);
 router.get('/:id', withId, getShipment);
 router.patch('/:id', withId, uploadImage('image'), validate(updateShipmentSchema), updateShipment);
@@ -42,7 +44,7 @@ router.patch('/:id', withId, uploadImage('image'), validate(updateShipmentSchema
 router.patch('/:id/cancel', withId, cancelShipment);
 router.patch('/:id/start', withId, startShipment);
 router.post('/:id/regenerate-otp', withId, regenerateOtp);
-router.post('/:id/verify-delivery', withId, validate(verifyDeliverySchema), verifyDelivery);
+router.post('/:id/verify-delivery', withId, otpLimiter, validate(verifyDeliverySchema), verifyDelivery);
 
 router.get('/:id/bids', withId, getShipmentBids);
 router.post('/:id/bids', withId, validate(createBidSchema), createBid);
