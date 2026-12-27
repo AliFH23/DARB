@@ -36,6 +36,10 @@ const MESSAGES = {
   'Truck not found': 'الشاحنة غير موجودة.',
   'Bid not found': 'العرض غير موجود.',
   'User not found': 'المستخدم غير موجود.',
+    'Too many login attempts. Try again in 15 minutes.': 'محاولات دخول كثيرة. حاول بعد 15 دقيقة.',
+  'Too many accounts created. Try again later.': 'أُنشئت حسابات كثيرة من هذا الجهاز. حاول لاحقاً.',
+  'Too many delivery code attempts. Try again later.': 'محاولات كثيرة لرمز التسليم. حاول بعد قليل.',
+  'Too many requests. Slow down and try again shortly.': 'طلبات كثيرة. انتظر قليلاً ثم حاول مجدداً.',
 };
 
 const PATTERNS = [
