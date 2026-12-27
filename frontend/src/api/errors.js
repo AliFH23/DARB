@@ -40,6 +40,8 @@ const MESSAGES = {
   'Too many accounts created. Try again later.': 'أُنشئت حسابات كثيرة من هذا الجهاز. حاول لاحقاً.',
   'Too many delivery code attempts. Try again later.': 'محاولات كثيرة لرمز التسليم. حاول بعد قليل.',
   'Too many requests. Slow down and try again shortly.': 'طلبات كثيرة. انتظر قليلاً ثم حاول مجدداً.',
+    'Request origin is not allowed': 'تم رفض الطلب لأنه صادر من مصدر غير موثوق.',
+    'The uploaded file is not a valid image': 'الملف المرفوع ليس صورة صالحة.',  
 };
 
 const PATTERNS = [

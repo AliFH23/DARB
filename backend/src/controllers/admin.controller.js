@@ -3,6 +3,8 @@ import * as shipmentService from '../services/shipment.service.js';
 import * as bidService from '../services/bid.service.js';
 import { sendSuccess } from '../utils/apiResponse.js';
 import { toPublicUrl, deleteUploadedFile } from '../utils/files.js';
+import { securityLog } from '../utils/logger.js';
+
 
 const withUploadCleanup = async (req, action) => {
   try {
@@ -30,11 +32,21 @@ export const getUser = async (req, res) => {
 
 export const updateUserStatus = async (req, res) => {
   const user = await adminService.updateUserStatus(req.user.id, req.params.id, req.body.status);
+  securityLog.info('admin_action', {
+    action: `user_${req.body.status}`,
+    adminId: req.user.id,
+    targetUserId: req.params.id,
+  });
   sendSuccess(res, { message: `User ${req.body.status === 'active' ? 'activated' : 'suspended'}`, data: user });
 };
 
 export const verifyUser = async (req, res) => {
   const user = await adminService.setUserVerified(req.params.id, req.body.isVerified);
+  securityLog.info('admin_action', {
+    action: req.body.isVerified ? 'user_verified' : 'user_unverified',
+    adminId: req.user.id,
+    targetUserId: req.params.id,
+  });
   sendSuccess(res, { message: req.body.isVerified ? 'User verified' : 'Verification removed', data: user });
 };
 

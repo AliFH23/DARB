@@ -4,6 +4,7 @@ import env from '../config/env.js';
 import ApiError from '../utils/ApiError.js';
 import { PUBLIC_USER_FIELDS } from '../utils/constants.js';
 import { signAccessToken, signRefreshToken, verifyRefreshToken, hashToken } from '../utils/tokens.js';
+import { securityLog } from '../utils/logger.js';
 
 const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-timing-safety', 12);
 
@@ -93,6 +94,7 @@ export const refresh = async (refreshToken) => {
       [tokenHash],
     );
     if (reused[0]) {
+      securityLog.warn('refresh_token_reuse', { userId: reused[0].user_id });
       await revokeAllUserTokens(reused[0].user_id);
     }
     throw ApiError.unauthorized('Session is no longer valid, please log in again');

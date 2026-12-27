@@ -302,3 +302,9 @@ DELETE {{baseUrl}}/admin/bids/3
 
 ### Delete a shipment (bids cascade)
 DELETE {{baseUrl}}/admin/shipments/6
+
+
+
+### CSRF attack simulation (expect 403)
+POST {{baseUrl}}/auth/logout
+Origin: https://evil.com
