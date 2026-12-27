@@ -4,14 +4,15 @@
   "description": "REST API for DARB - Smart Freight Network",
   "main": "src/server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node src/server.js",
-    "dev": "nodemon src/server.js",
-    "migrate": "node src/db/migrate.js",
-    "seed": "node src/db/seed.js",
-    "migrate:fresh": "node src/db/migrate.js --fresh",
-    "db:reset": "npm run migrate:fresh && npm run seed"
-  },
+  "start": "node src/server.js",
+  "dev": "nodemon src/server.js",
+  "migrate": "node src/db/migrate.js",
+  "migrate:fresh": "node src/db/migrate.js --fresh",
+  "seed": "node src/db/seed.js",
+  "db:reset": "npm run migrate:fresh && npm run seed",
+  "test": "vitest run",
+  "test:watch": "vitest"
+},
   "keywords": [],
   "author": "Ali Harb",
   "license": "ISC",
@@ -31,6 +32,8 @@
     "pg": "^8.23.1"
   },
   "devDependencies": {
-    "nodemon": "^3.1.14"
+    "nodemon": "^3.1.14",
+    "supertest": "^7.3.2",
+    "vitest": "^5.1.2"
   }
 }

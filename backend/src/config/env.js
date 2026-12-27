@@ -1,6 +1,7 @@
 import dotenv from 'dotenv';
 
-dotenv.config({ quiet: true });
+const envFile = process.env.NODE_ENV === 'test' ? '.env.test' : '.env';
+dotenv.config({ path: envFile, quiet: true });
 
 const required = [
   'DB_HOST',
