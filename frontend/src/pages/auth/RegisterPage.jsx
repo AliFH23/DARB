@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
@@ -26,13 +26,7 @@ export default function RegisterPage() {
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const refs = {
-    fullName: useRef(null),
-    email: useRef(null),
-    phone: useRef(null),
-    password: useRef(null),
-    confirmPassword: useRef(null),
-  };
+ 
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -59,7 +53,7 @@ export default function RegisterPage() {
 
     const firstInvalid = FIELD_ORDER.find((field) => next[field]);
     if (firstInvalid) {
-      refs[firstInvalid].current?.focus();
+      event.currentTarget.elements.namedItem(firstInvalid)?.focus();
       return;
     }
 
@@ -88,7 +82,7 @@ export default function RegisterPage() {
     onChange: handleChange,
     error: Boolean(errors[name]),
     helperText: errors[name],
-    inputRef: refs[name],
+    
     fullWidth: true,
   });
 
