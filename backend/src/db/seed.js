@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import env from '../config/env.js';
 import pool from '../config/db.js';
 import { categories, users, trucks, shipments } from './seeds/data.js';
 
@@ -6,6 +7,10 @@ const USER_PASSWORD = 'Password123!';
 const ADMIN_PASSWORD = 'Admin123!';
 
 async function seed() {
+  if (env.isProduction) {
+    throw new Error('Seeding is disabled in production');
+  }
+
   const client = await pool.connect();
 
   try {

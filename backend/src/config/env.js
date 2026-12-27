@@ -18,6 +18,16 @@ if (missing.length) {
   throw new Error(`Missing environment variables: ${missing.join(', ')}`);
 }
 
+const { JWT_ACCESS_SECRET, JWT_REFRESH_SECRET } = process.env;
+
+if (JWT_ACCESS_SECRET.length < 32 || JWT_REFRESH_SECRET.length < 32) {
+  throw new Error('JWT secrets must be at least 32 characters long');
+}
+
+if (JWT_ACCESS_SECRET === JWT_REFRESH_SECRET) {
+  throw new Error('JWT access and refresh secrets must be different');
+}
+
 const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   isProduction: process.env.NODE_ENV === 'production',
