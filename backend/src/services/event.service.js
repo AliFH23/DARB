@@ -3,12 +3,85 @@ import ApiError from '../utils/ApiError.js';
 
 const BID_EVENTS = ['bid_placed', 'bid_withdrawn'];
 
-export const record = (client, { shipmentId, actorId, type, metadata = {} }) =>
+const DIRECT_RECIPIENTS = {
+  bid_placed: (shipment) => [shipment.shipper_id],
+  bid_withdrawn: (shipment) => [shipment.shipper_id],
+  transit_started: (shipment) => [shipment.shipper_id],
+  delivery_attempt_failed: (shipment) => [shipment.shipper_id],
+  delivered: (shipment) => [shipment.shipper_id],
+  otp_regenerated: (shipment) => [shipment.carrier_id],
+  cancelled: (shipment) => [shipment.carrier_id],
+  admin_status_changed: (shipment) => [shipment.shipper_id, shipment.carrier_id],
+  bid_accepted: (shipment, metadata) => [metadata.carrierId],
+    rated: (shipment, metadata) => [metadata.rateeId],
+};
+
+const insertNotifications = (client, userIds, { type, shipmentId, eventId, metadata = {} }) =>
   client.query(
+    `INSERT INTO notifications (user_id, type, shipment_id, event_id, metadata)
+     SELECT unnest($1::int[]), $2::varchar, $3::int, $4::bigint, $5::jsonb`,
+    [userIds, type, shipmentId, eventId, metadata],
+  );
+
+const notifyOtherBidders = (client, { type, shipmentId, eventId, excludeIds }) =>
+  client.query(
+    `INSERT INTO notifications (user_id, type, shipment_id, event_id)
+     SELECT DISTINCT carrier_id, $1::varchar, $2::int, $3::bigint
+     FROM bids
+     WHERE shipment_id = $2::int AND carrier_id <> ALL($4::int[])`,
+    [type, shipmentId, eventId, excludeIds.filter(Boolean)],
+  );
+
+const notifyParties = async (client, { eventId, shipmentId, actorId, type, metadata }) => {
+  const getRecipients = DIRECT_RECIPIENTS[type];
+
+  if (!getRecipients) {
+    return;
+  }
+
+  const { rows } = await client.query(
+    'SELECT shipper_id, carrier_id FROM shipments WHERE id = $1',
+    [shipmentId],
+  );
+  const shipment = rows[0];
+
+  const recipients = [...new Set(getRecipients(shipment, metadata))].filter(
+    (userId) => userId && userId !== actorId,
+  );
+
+  if (recipients.length) {
+    await insertNotifications(client, recipients, { type, shipmentId, eventId, metadata });
+  }
+
+  if (type === 'bid_accepted') {
+    await notifyOtherBidders(client, {
+      type: 'bid_rejected',
+      shipmentId,
+      eventId,
+      excludeIds: [metadata.carrierId, actorId],
+    });
+  }
+
+  if (type === 'cancelled') {
+    await notifyOtherBidders(client, {
+      type: 'cancelled',
+      shipmentId,
+      eventId,
+      excludeIds: [shipment.carrier_id, actorId],
+    });
+  }
+};
+
+export const record = async (client, { shipmentId, actorId, type, metadata = {} }) => {
+  const { rows } = await client.query(
     `INSERT INTO shipment_events (shipment_id, actor_id, type, metadata)
-     VALUES ($1, $2, $3, $4)`,
+     VALUES ($1, $2, $3, $4)
+     RETURNING id`,
     [shipmentId, actorId ?? null, type, metadata],
   );
+
+  await notifyParties(client, { eventId: rows[0].id, shipmentId, actorId, type, metadata });
+};
 
 export const listForShipment = async (shipmentId, viewer) => {
   const { rows: shipments } = await query(

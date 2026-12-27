@@ -24,6 +24,8 @@ export const listForShipment = async (shipmentId, viewer) => {
     `SELECT b.id, b.shipment_id, b.amount, b.note, b.status, b.created_at,
             b.carrier_id, u.full_name AS carrier_name, u.city AS carrier_city,
             u.is_verified AS carrier_verified,
+                        (SELECT ROUND(AVG(r.score), 2) FROM ratings r WHERE r.ratee_id = b.carrier_id) AS carrier_rating,
+            (SELECT COUNT(*)::int FROM ratings r WHERE r.ratee_id = b.carrier_id) AS carrier_ratings_count,
             b.truck_id, t.plate_number AS truck_plate, t.capacity_kg AS truck_capacity_kg,
             c.name AS truck_category
      FROM bids b
