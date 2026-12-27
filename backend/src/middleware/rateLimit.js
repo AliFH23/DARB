@@ -1,4 +1,5 @@
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
+import env from '../config/env.js';
 import ApiError from '../utils/ApiError.js';
 
 const createLimiter = ({ windowMinutes, max, message }) =>
@@ -7,6 +8,7 @@ const createLimiter = ({ windowMinutes, max, message }) =>
     limit: max,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
+    skip: (req) => env.nodeEnv === 'test' && req.get('x-test-rate-limit') !== 'on',
     handler: (req, res, next) => next(ApiError.tooManyRequests(message)),
   });
 
