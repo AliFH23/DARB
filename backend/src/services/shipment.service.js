@@ -26,7 +26,7 @@ const changedFields = (payload) =>
 const selectShipments = (extraColumns = '') => `
   SELECT s.id, s.title, s.description, s.cargo_weight_kg, s.origin_city, s.destination_city,
          s.pickup_date, s.budget, s.agreed_price, s.image_url, s.status, s.delivery_otp,
-         s.commission_rate, s.platform_fee, s.carrier_payout,
+         s.commission_rate, s.platform_fee, s.carrier_payout, s.trip_id,
          s.accepted_at, s.delivered_at, s.created_at, s.updated_at,
          s.shipper_id, shipper.full_name AS shipper_name, shipper.phone AS shipper_phone,
          s.carrier_id, carrier.full_name AS carrier_name, carrier.phone AS carrier_phone,

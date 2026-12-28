@@ -19,6 +19,9 @@ import {
 import * as settings from '../controllers/settings.controller.js';
 import * as documents from '../controllers/document.controller.js';
 import { adminDocumentsQuerySchema, reviewDocumentSchema } from '../validators/document.validator.js';
+import { getAnalytics } from '../controllers/analytics.controller.js';
+import { analyticsQuerySchema } from '../validators/analytics.validator.js';
+
 
 
 const router = Router();
@@ -61,5 +64,6 @@ router.patch('/settings/commission', validate(updateCommissionSchema), settings.
 router.get('/documents', validate(adminDocumentsQuerySchema, 'query'), documents.adminList);
 router.patch('/documents/:id/review', withId, validate(reviewDocumentSchema), documents.review);
 
+router.get('/analytics', validate(analyticsQuerySchema, 'query'), getAnalytics);
 
 export default router;

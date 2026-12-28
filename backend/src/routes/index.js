@@ -12,6 +12,8 @@ import ratingRoutes from './rating.routes.js';
 import tripRoutes from './trip.routes.js';
 import pricingRoutes from './pricing.routes.js';
 import documentRoutes from './document.routes.js';
+import impactRoutes from './impact.routes.js';
+
 
 const router = Router();
 
@@ -31,5 +33,7 @@ router.use('/ratings', ratingRoutes);
 router.use('/trips', tripRoutes);
 router.use('/pricing', pricingRoutes);
 router.use('/documents', documentRoutes);
+router.use('/impact', impactRoutes);
+
 
 export default router;

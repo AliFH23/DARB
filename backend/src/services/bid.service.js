@@ -6,6 +6,8 @@ import { generateOtp } from '../utils/otp.js';
 import * as shipmentService from './shipment.service.js';
 import * as events from './event.service.js';
 import { buildUpdateSet } from '../utils/sql.js';
+import { TRIP_MATCH_CONDITIONS } from '../utils/tripMatching.js';
+
 
 export const listForShipment = async (shipmentId, viewer) => {
   const { rows: shipments } = await query('SELECT shipper_id FROM shipments WHERE id = $1', [
@@ -198,12 +200,23 @@ export const accept = async (bidId, viewer) => {
       [bid.shipment_id, bid.id],
     );
 
+    const { rows: matchedTrips } = await client.query(
+      `SELECT t.id
+       FROM trips t
+       JOIN trucks tr ON tr.id = t.truck_id
+       JOIN shipments s ON s.id = $1
+       WHERE t.carrier_id = $2 AND t.truck_id = $3 AND ${TRIP_MATCH_CONDITIONS}
+       ORDER BY ABS(s.pickup_date - t.departure_date)
+       LIMIT 1`,
+      [bid.shipment_id, bid.carrier_id, bid.truck_id],
+    );
+
     await client.query(
       `UPDATE shipments
        SET status = 'accepted', carrier_id = $1, truck_id = $2, agreed_price = $3,
-           delivery_otp = $4, otp_failed_attempts = 0, accepted_at = NOW()
+           delivery_otp = $4, otp_failed_attempts = 0, accepted_at = NOW(), trip_id = $6
        WHERE id = $5`,
-      [bid.carrier_id, bid.truck_id, bid.amount, generateOtp(), bid.shipment_id],
+      [bid.carrier_id, bid.truck_id, bid.amount, generateOtp(), bid.shipment_id, matchedTrips[0]?.id ?? null],
     );
 
     await events.record(client, {
