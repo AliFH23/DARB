@@ -1,7 +1,7 @@
 import pool from '../config/db.js';
-import { getForPush } from './notification.service.js';
+import { getForPush as getNotification } from './notification.service.js';
+import { getForPush as getMessage } from './message.service.js';
 
-const CHANNEL = 'new_notification';
 const MAX_CONNECTIONS_PER_USER = 5;
 const HEARTBEAT_MS = 25_000;
 const RETRY_MS = 5_000;
@@ -32,32 +32,51 @@ export const unsubscribe = (userId, res) => {
   }
 };
 
-const send = (res, event, data) => {
-  res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+const sendTo = (userIds, event, data) => {
+  const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+
+  userIds.forEach((userId) => {
+    connections.get(userId)?.forEach((res) => res.write(payload));
+  });
 };
 
-const handleMessage = async (message) => {
-  const { id, userId } = JSON.parse(message.payload);
-  const targets = connections.get(userId);
+const isOnline = (userIds) => userIds.some((userId) => connections.has(userId));
 
-  if (!targets) {
-    return;
-  }
+const CHANNELS = {
+  new_notification: async ({ id, userId }) => {
+    if (!isOnline([userId])) {
+      return;
+    }
 
-  const notification = await getForPush(id);
+    const notification = await getNotification(id);
 
-  if (notification) {
-    targets.forEach((res) => send(res, 'notification', notification));
-  }
+    if (notification) {
+      sendTo([userId], 'notification', notification);
+    }
+  },
+
+  new_message: async ({ id, senderId, recipientId }) => {
+    const targets = [recipientId, senderId];
+
+    if (!isOnline(targets)) {
+      return;
+    }
+
+    const message = await getMessage(id);
+
+    if (message) {
+      sendTo(targets, 'message', message);
+    }
+  },
 };
 
 const listen = async () => {
   try {
     const client = await pool.connect();
 
-    client.on('notification', (message) => {
-      handleMessage(message).catch((error) => {
-        console.error('Realtime push failed:', error.message);
+    client.on('notification', ({ channel, payload }) => {
+      CHANNELS[channel]?.(JSON.parse(payload)).catch((error) => {
+        console.error(`Realtime push failed on ${channel}:`, error.message);
       });
     });
 
@@ -67,7 +86,9 @@ const listen = async () => {
       setTimeout(listen, RETRY_MS);
     });
 
-    await client.query(`LISTEN ${CHANNEL}`);
+    for (const channel of Object.keys(CHANNELS)) {
+      await client.query(`LISTEN ${channel}`);
+    }
   } catch (error) {
     console.error('Realtime listener failed to start:', error.message);
     setTimeout(listen, RETRY_MS);
