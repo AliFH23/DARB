@@ -1,6 +1,9 @@
 import app from './app.js';
 import pool from './config/db.js';
 import env from './config/env.js';
+import { startRealtime } from './services/realtime.service.js';
+
+
 
 const startServer = async () => {
   try {
@@ -8,6 +11,7 @@ const startServer = async () => {
 
     app.listen(env.port, () => {
       console.info(`Server running on http://localhost:${env.port} (${env.nodeEnv})`);
+      startRealtime();
     });
   } catch (error) {
     console.error('Database connection failed:', error.message);

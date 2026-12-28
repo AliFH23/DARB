@@ -7,6 +7,11 @@ import truckRoutes from './truck.routes.js';
 import shipmentRoutes from './shipment.routes.js';
 import bidRoutes from './bid.routes.js';
 import adminRoutes from './admin.routes.js';
+import notificationRoutes from './notification.routes.js';
+import ratingRoutes from './rating.routes.js';
+import tripRoutes from './trip.routes.js';
+
+
 
 const router = Router();
 
@@ -21,5 +26,9 @@ router.use('/trucks', truckRoutes);
 router.use('/shipments', shipmentRoutes);
 router.use('/bids', bidRoutes);
 router.use('/admin', adminRoutes);
+router.use('/notifications', notificationRoutes);
+router.use('/ratings', ratingRoutes);
+router.use('/trips', tripRoutes);
+
 
 export default router;
