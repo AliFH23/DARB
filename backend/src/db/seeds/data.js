@@ -1,8 +1,8 @@
 export const categories = [
-  { name: 'Refrigerated', description: 'Temperature-controlled trucks for food and pharmaceuticals' },
-  { name: 'Flatbed', description: 'Open trucks for steel, construction materials and heavy machinery' },
-  { name: 'Box Truck', description: 'Enclosed trucks for furniture, electronics and general goods' },
-  { name: 'Pickup', description: 'Light trucks for small and urgent deliveries' },
+  { name: 'Refrigerated', description: 'Temperature-controlled trucks for food and pharmaceuticals', priceFactor: 1.3 },
+  { name: 'Flatbed', description: 'Open trucks for steel, construction materials and heavy machinery', priceFactor: 1.15 },
+  { name: 'Box Truck', description: 'Enclosed trucks for furniture, electronics and general goods', priceFactor: 1 },
+  { name: 'Pickup', description: 'Light trucks for small and urgent deliveries', priceFactor: 0.85 },
 ];
 
 export const users = [

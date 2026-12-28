@@ -33,8 +33,8 @@ async function seed() {
     const categoryIds = {};
     for (const category of categories) {
       const { rows } = await client.query(
-        'INSERT INTO truck_categories (name, description) VALUES ($1, $2) RETURNING id',
-        [category.name, category.description],
+        'INSERT INTO truck_categories (name, description, price_factor) VALUES ($1, $2, $3) RETURNING id',
+        [category.name, category.description, category.priceFactor ?? 1],
       );
       categoryIds[category.name] = rows[0].id;
     }

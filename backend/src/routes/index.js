@@ -10,7 +10,7 @@ import adminRoutes from './admin.routes.js';
 import notificationRoutes from './notification.routes.js';
 import ratingRoutes from './rating.routes.js';
 import tripRoutes from './trip.routes.js';
-
+import pricingRoutes from './pricing.routes.js';
 
 
 const router = Router();
@@ -29,6 +29,6 @@ router.use('/admin', adminRoutes);
 router.use('/notifications', notificationRoutes);
 router.use('/ratings', ratingRoutes);
 router.use('/trips', tripRoutes);
-
+router.use('/pricing', pricingRoutes);
 
 export default router;
