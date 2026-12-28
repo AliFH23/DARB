@@ -8,6 +8,7 @@ node_modules/
 # Uploaded files (keep folder only)
 backend/uploads/*
 !backend/uploads/.gitkeep
+private_uploads*/
 
 # Build output
 dist/

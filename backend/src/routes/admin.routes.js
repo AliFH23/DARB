@@ -17,6 +17,9 @@ import {
     updateCommissionSchema,
 } from '../validators/admin.validator.js';
 import * as settings from '../controllers/settings.controller.js';
+import * as documents from '../controllers/document.controller.js';
+import { adminDocumentsQuerySchema, reviewDocumentSchema } from '../validators/document.validator.js';
+
 
 const router = Router();
 const withId = validate(idParamSchema, 'params');
@@ -54,6 +57,9 @@ router.delete('/bids/:id', withId, admin.deleteBid);
 
 router.get('/settings', settings.getSettings);
 router.patch('/settings/commission', validate(updateCommissionSchema), settings.updateCommission);
+
+router.get('/documents', validate(adminDocumentsQuerySchema, 'query'), documents.adminList);
+router.patch('/documents/:id/review', withId, validate(reviewDocumentSchema), documents.review);
 
 
 export default router;
