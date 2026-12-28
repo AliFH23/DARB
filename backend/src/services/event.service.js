@@ -1,5 +1,7 @@
 import { query } from '../config/db.js';
 import ApiError from '../utils/ApiError.js';
+import { TRIP_MATCH_CONDITIONS } from '../utils/tripMatching.js';
+
 
 const BID_EVENTS = ['bid_placed', 'bid_withdrawn'];
 
@@ -23,6 +25,9 @@ const insertNotifications = (client, userIds, { type, shipmentId, eventId, metad
     [userIds, type, shipmentId, eventId, metadata],
   );
 
+
+
+
 const notifyOtherBidders = (client, { type, shipmentId, eventId, excludeIds }) =>
   client.query(
     `INSERT INTO notifications (user_id, type, shipment_id, event_id)
@@ -32,7 +37,24 @@ const notifyOtherBidders = (client, { type, shipmentId, eventId, excludeIds }) =
     [type, shipmentId, eventId, excludeIds.filter(Boolean)],
   );
 
+const notifyMatchingCarriers = (client, { shipmentId, eventId }) =>
+  client.query(
+    `INSERT INTO notifications (user_id, type, shipment_id, event_id, metadata)
+     SELECT DISTINCT ON (t.carrier_id)
+            t.carrier_id, 'trip_match', s.id, $2::bigint, jsonb_build_object('tripId', t.id)
+     FROM shipments s
+     JOIN trips t ON TRUE
+     JOIN trucks tr ON tr.id = t.truck_id
+     WHERE s.id = $1::int AND ${TRIP_MATCH_CONDITIONS}
+     ORDER BY t.carrier_id, t.departure_date`,
+    [shipmentId, eventId],
+  );
+  
 const notifyParties = async (client, { eventId, shipmentId, actorId, type, metadata }) => {
+    if (type === 'created') {
+    await notifyMatchingCarriers(client, { shipmentId, eventId });
+    return;
+  }
   const getRecipients = DIRECT_RECIPIENTS[type];
 
   if (!getRecipients) {
